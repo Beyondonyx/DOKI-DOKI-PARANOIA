@@ -1,0 +1,2218 @@
+
+## Initialization
+################################################################################
+
+init offset = -1
+
+## Color Styles
+################################################################################
+
+# This controls the color of outlines in the game like
+# text, say, navigation, labels and such.
+define -2 text_outline_color = "#b59"
+define -1 idioma_aceso = [(4, "#b59", 0, 0), (2, "#b59", 2, 2)]
+define -1 idioma_apagado = [(4, "#fce", 0, 0), (2, "#fce", 2, 2)]
+
+## Styles
+################################################################################
+
+style default:
+    font gui.default_font
+    size gui.text_size
+    color gui.text_color
+    outlines [(2, "#000000aa", 0, 0)]
+    line_overlap_split 1
+    line_spacing 1
+
+style default_monika is normal:
+    slow_cps 30
+
+style edited is default:
+    font "gui/font/VerilySerifMono.otf"
+    kerning 8
+    outlines [(10, "#000", 0, 0)]
+    xpos gui.text_xpos
+    xanchor gui.text_xalign
+    xsize gui.text_width
+    ypos gui.text_ypos
+    text_align gui.text_xalign
+    layout ("subtitle" if gui.text_xalign else "tex")
+
+style normal is default:
+    xpos gui.text_xpos
+    xanchor gui.text_xalign
+    xsize gui.text_width
+    ypos gui.text_ypos
+
+    text_align gui.text_xalign
+    layout ("subtitle" if gui.text_xalign else "tex")
+
+style input:
+    color gui.accent_color
+
+style hyperlink_text:
+    color gui.accent_color
+    hover_color gui.hover_color
+    hover_underline True
+
+style splash_text:
+    size 24
+    color "#000"
+    font gui.default_font
+    text_align 0.5
+    outlines []
+
+style poemgame_text:
+    yalign 0.5
+    font "mod_assets/p/c5_texto.ttf"
+    size 24
+    color "#000"
+    outlines []
+
+    hover_xoffset -3
+    hover_outlines [(3, "#fef", 0, 0), (2, "#fcf", 0, 0), (1, "#faf", 0, 0)]
+
+style gui_text:
+    font gui.interface_font
+    color gui.interface_text_color
+    size gui.interface_text_size
+
+
+style button:
+    properties gui.button_properties("button")
+
+style button_text is gui_text:
+    properties gui.button_text_properties("button")
+    yalign 0.5
+
+
+style label_text is gui_text:
+    color gui.accent_color
+    size gui.label_text_size
+
+style prompt_text is gui_text:
+    color gui.text_color
+    size gui.interface_text_size
+
+
+#style bar:
+#    ysize gui.bar_size
+#    left_bar Frame("gui/bar/left.png", gui.bar_borders, tile=gui.bar_tile)
+#    right_bar Frame("gui/bar/right.png", gui.bar_borders, tile=gui.bar_tile)
+
+style vbar:
+    xsize gui.bar_size
+    top_bar Frame("gui/bar/top.png", gui.vbar_borders, tile=gui.bar_tile)
+    bottom_bar Frame("gui/bar/bottom.png", gui.vbar_borders, tile=gui.bar_tile)
+
+style bar:
+    ysize 18
+    base_bar Frame("gui/scrollbar/horizontal_poem_bar.png", tile=False)
+    thumb Frame("gui/scrollbar/horizontal_poem_thumb.png", top=6, right=6, tile=True)
+
+style scrollbar:
+    ysize 18
+    base_bar Frame("gui/scrollbar/horizontal_poem_bar.png", tile=False)
+    thumb Frame("gui/scrollbar/horizontal_poem_thumb.png", top=6, right=6, tile=True)
+    unscrollable "hide"
+    bar_invert True
+
+style vscrollbar:
+    xsize 18
+    base_bar Frame("gui/scrollbar/vertical_poem_bar.png", tile=False)
+    thumb Frame("gui/scrollbar/vertical_poem_thumb.png", left=6, top=6, tile=True)
+    unscrollable "hide"
+    bar_invert True
+
+#style vscrollbar:
+#    xsize gui.scrollbar_size
+#    base_bar Frame("gui/scrollbar/vertical_[prefix_]bar.png", gui.vscrollbar_borders, tile=gui.scrollbar_tile)
+#    thumb Frame("gui/scrollbar/vertical_[prefix_]thumb.png", gui.vscrollbar_borders, tile=gui.scrollbar_tile)
+
+style slider:
+    ysize 18
+    base_bar Frame("gui/scrollbar/horizontal_poem_bar.png", tile=False)
+    thumb "gui/slider/horizontal_hover_thumb.png"
+
+style vslider:
+    xsize gui.slider_size
+    base_bar Frame("gui/slider/vertical_[prefix_]bar.png", gui.vslider_borders, tile=gui.slider_tile)
+    thumb "gui/slider/vertical_[prefix_]thumb.png"
+
+
+style frame:
+    padding gui.frame_borders.padding
+    background Frame("gui/frame.png", gui.frame_borders, tile=gui.frame_tile)
+
+################################################################################
+## In-game screens
+################################################################################
+
+
+## Say screen ##################################################################
+##
+## The say screen is used to display dialogue to the player. It takes two
+## parameters, who and what, which are the name of the speaking character and
+## the text to be displayed, respectively. (The who parameter can be None if no
+## name is given.)
+##
+## This screen must create a text displayable with id "what", as Ren'Py uses
+## this to manage text display. It can also create displayables with id "who"
+## and id "window" to apply style properties.
+##
+## https://www.renpy.org/doc/html/screen_special.html#say
+
+init python:
+    _fala_medida = {}
+    FALA_BASE = 62          # onde o texto comeca (gui.text_ypos)
+    FALA_ALTA = 46          # mais pra cima, quando a fala e comprida
+
+    def fala_cabe(what):
+        """Tamanho da letra e altura do texto, para a fala nunca passar por tras dos botoes de baixo."""
+        k = (what, id(style.say_dialogue), persistent.idioma)
+        v = _fala_medida.get(k)
+        if v is None:
+            v = (gui.text_size, FALA_BASE)
+            try:
+                for tam in range(gui.text_size, 14, -1):
+                    h = Text(what, style="say_dialogue", size=tam, substitute=False).size(gui.text_width, 4096)[1]
+                    if tam == gui.text_size and h <= 94:
+                        break
+                    if h <= 112:
+                        v = (tam, FALA_ALTA)
+                        break
+                else:
+                    v = (15, FALA_ALTA)
+            except Exception:
+                pass
+            if len(_fala_medida) > 400:
+                _fala_medida.clear()
+            _fala_medida[k] = v
+        return v
+
+screen say(who, what):
+    style_prefix "say"
+
+    $ _tam_fala, _alt_fala = fala_cabe(what)
+
+    window:
+        id "window"
+
+        text what id "what" size _tam_fala ypos _alt_fala
+
+        if who is not None:
+
+            window:
+                style "namebox"
+                text who id "who"
+
+    # If there's a side image, display it above the text. Do not display
+    # on the phone variant - there's no room.
+    if not renpy.variant("small"):
+        add SideImage() xalign 0.0 yalign 1.0
+
+    use quick_menu
+
+
+style window is default
+style say_label is default
+style say_dialogue is default
+style say_thought is say_dialogue
+
+style namebox is default
+style namebox_label is say_label
+
+
+style window:
+    xalign 0.5
+    xfill True
+    yalign gui.textbox_yalign
+    ysize gui.textbox_height
+
+    background ConditionSwitch("sobrio()", Image("gui/textbox.png", xalign=0.5, yalign=1.0), "persistent.interface == 'vidro'", Transform("mod_assets/vidro/caixa_fala.png", zoom=0.5, xalign=0.5, yalign=1.0), "True", Transform("mod_assets/p/caixa_fala.png", zoom=0.5, xalign=0.5, yalign=1.0))
+
+style window_monika is window:
+    background Image("gui/textbox_monika.png", xalign=0.5, yalign=1.0)
+
+style namebox:
+    xpos gui.name_xpos
+    xanchor gui.name_xalign
+    xsize gui.namebox_width
+    ypos gui.name_ypos
+    ysize gui.namebox_height
+
+    background ConditionSwitch("sobrio()", Frame("gui/namebox.png", gui.namebox_borders, tile=gui.namebox_tile, xalign=gui.name_xalign), "persistent.interface == 'vidro'", Transform("mod_assets/vidro/c16_nome.png", zoom=0.5, xpos=-20, ypos=-5), "True", Transform("mod_assets/p/c16_nome.png", zoom=0.5, xpos=-20, ypos=-5))
+    padding gui.namebox_borders.padding
+
+style say_label:
+    color gui.accent_color
+    font gui.name_font
+    size gui.name_text_size
+    xalign gui.name_xalign
+    yalign 0.5
+    outlines [(3, text_outline_color, 0, 0), (1, text_outline_color, 1, 1)]
+    #outlines [(3, "#b59", 0, 0), (1, "#b59", 1, 1)]
+
+style say_dialogue:
+    xpos gui.text_xpos
+    xanchor gui.text_xalign
+    xsize gui.text_width
+    ypos gui.text_ypos
+
+    text_align gui.text_xalign
+    layout ("subtitle" if gui.text_xalign else "tex")
+
+image ctc:
+    xalign 0.81 yalign 0.98 xoffset -5 alpha 0.0 subpixel True
+    "gui/ctc.png"
+    block:
+        easeout 0.75 alpha 1.0 xoffset 0
+        easein 0.75 alpha 0.5 xoffset -5
+        repeat
+
+## Input screen ################################################################
+##
+## This screen is used to display renpy.input. The prompt parameter is used to
+## pass a text prompt in.
+##
+## This screen must create an input displayable with id "input" to accept the
+## various input parameters.
+##
+## http://www.renpy.org/doc/html/screen_special.html#input
+
+image input_caret:
+    Solid("#b59")
+    size (2,25) subpixel True
+    block:
+        linear 0.35 alpha 0
+        linear 0.35 alpha 1
+        repeat
+
+screen input(prompt):
+    style_prefix "input"
+
+    window:
+
+        vbox:
+            xpos gui.text_xpos
+            xanchor 0.5
+            ypos gui.text_ypos
+
+            text prompt style "input_prompt"
+            input id "input"
+
+
+style input_prompt is default
+
+style input_prompt:
+    xmaximum gui.text_width
+    xalign gui.text_xalign
+    text_align gui.text_xalign
+
+style input:
+    caret "input_caret"
+    xmaximum gui.text_width
+    xalign 0.5
+    text_align 0.5
+
+
+## Choice screen ###############################################################
+##
+## This screen is used to display the in-game choices presented by the menu
+## statement. The one parameter, items, is a list of objects, each with caption
+## and action fields.
+##
+## http://www.renpy.org/doc/html/screen_special.html#choice
+
+screen choice(items):
+    if not sobrio():
+        # o menu novo (visual.rpy)
+        add EscolhaDoki.do_menu(items)
+    else:
+        vbox:
+            style_prefix "choice"
+            for i in items:
+                textbutton i.caption action i.action
+
+
+## When this is true, menu captions will be spoken by the narrator. When false,
+## menu captions will be displayed as empty buttons.
+define config.narrator_menu = True
+
+
+style choice_vbox is vbox
+style choice_button is button
+style choice_button_text is button_text
+
+style choice_vbox:
+    xalign 0.5
+    ypos 270
+    yanchor 0.5
+
+    spacing gui.choice_spacing
+
+style choice_button is default:
+    properties gui.button_properties("choice_button")
+    hover_sound gui.hover_sound
+    activate_sound gui.activate_sound
+    idle_background Frame("gui/button/choice_idle_background.png", gui.choice_button_borders)
+    hover_background Frame("gui/button/choice_hover_background.png", gui.choice_button_borders)
+
+style choice_button_text is default:
+    properties gui.button_text_properties("choice_button")
+    outlines []
+
+
+init python:
+    def RigMouse():
+        currentpos = renpy.get_mouse_pos()
+        targetpos = [640, 345]
+        if currentpos[1] < targetpos[1]:
+            renpy.display.draw.set_mouse_pos((currentpos[0] * 9 + targetpos[0]) / 10.0, (currentpos[1] * 9 + targetpos[1]) / 10.0)
+
+screen rigged_choice(items):
+    style_prefix "choice"
+
+    vbox:
+        for i in items:
+            textbutton i.caption action i.action
+    
+    timer 1.0/30.0 repeat True action Function(RigMouse)
+
+
+## When this is true, menu captions will be spoken by the narrator. When false,
+## menu captions will be displayed as empty buttons.
+define config.narrator_menu = True
+
+
+style choice_vbox is vbox
+style choice_button is button
+style choice_button_text is button_text
+
+style choice_vbox:
+    xalign 0.5
+    ypos 270
+    yanchor 0.5
+
+    spacing gui.choice_spacing
+
+style choice_button is default:
+    properties gui.button_properties("choice_button")
+    hover_sound gui.hover_sound
+    activate_sound gui.activate_sound
+    idle_background Frame("gui/button/choice_idle_background.png", gui.choice_button_borders)
+    hover_background Frame("gui/button/choice_hover_background.png", gui.choice_button_borders)
+
+style choice_button_text is default:
+    properties gui.button_text_properties("choice_button")
+    outlines []
+
+
+## Quick Menu screen ###########################################################
+##
+## The quick menu is displayed in-game to provide easy access to the out-of-game
+## menus.
+
+screen quick_menu():
+
+    # Ensure this appears on top of other screens.
+    zorder 100
+
+    if quick_menu:
+
+        # Add an in-game quick menu.
+        hbox:
+            # caixinhas no estilo novo; nas cenas pesadas volta o texto simples
+            style_prefix ("quick" if sobrio() else "qk")
+
+            xalign 0.5
+            yalign (0.995 if sobrio() else 1.0)
+
+            textbutton tr("Back") action Rollback()
+            textbutton tr("History") action ShowMenu('history')
+            textbutton tr("Skip") action Skip() alternate Skip(fast=True, confirm=True)
+            textbutton tr("Auto") action Preference("auto-forward", "toggle")
+            textbutton tr("Save") action ShowMenu('save')
+            textbutton tr("Load") action ShowMenu('load')
+            if tem_celular or mod_teste:
+                textbutton tr("Phone") action [Function(_tela_cel.abre), Play("sound", "mod_assets/s/abre.ogg"), Show("celular")]
+            #textbutton tr("Q.Save") action QuickSave()
+            #textbutton tr("Q.Load") action QuickLoad()
+            textbutton tr("Settings") action ShowMenu('preferences')
+
+
+## This code ensures that the quick_menu screen is displayed in-game, whenever
+## the player has not explicitly hidden the interface.
+#init python:
+#    config.overlay_screens.append("quick_menu")
+
+default quick_menu = True
+
+#style quick_button is default
+#style quick_button_text is button_text
+
+style quick_button:
+    properties gui.button_properties("quick_button")
+    activate_sound gui.activate_sound
+
+style quick_button_text:
+    properties gui.button_text_properties("quick_button")
+    outlines []
+
+# as caixinhas de baixo: branca, rosa com o mouse em cima, escura quando ligada (Pular, Auto)
+style qk_hbox:
+    spacing 2
+
+style qk_button is default:
+    xsize 98
+    ysize 30
+    padding (0, 0, 0, 0)
+    background ConditionSwitch("persistent.interface == 'vidro'", Transform("mod_assets/vidro/qk_normal.png", zoom=0.5), "True", Transform("mod_assets/p/qk_normal.png", zoom=0.5))
+    hover_background ConditionSwitch("persistent.interface == 'vidro'", Transform("mod_assets/vidro/qk_mouse.png", zoom=0.5), "True", Transform("mod_assets/p/qk_mouse.png", zoom=0.5))
+    selected_background ConditionSwitch("persistent.interface == 'vidro'", Transform("mod_assets/vidro/qk_ligada.png", zoom=0.5), "True", Transform("mod_assets/p/qk_ligada.png", zoom=0.5))
+    selected_hover_background ConditionSwitch("persistent.interface == 'vidro'", Transform("mod_assets/vidro/qk_mouse.png", zoom=0.5), "True", Transform("mod_assets/p/qk_mouse.png", zoom=0.5))
+    insensitive_background ConditionSwitch("persistent.interface == 'vidro'", Transform("mod_assets/vidro/qk_apagada.png", zoom=0.5), "True", Transform("mod_assets/p/qk_apagada.png", zoom=0.5))
+    hover_sound gui.hover_sound
+    activate_sound gui.activate_sound
+
+style qk_button_text is default:
+    font "mod_assets/p/c5_titulo.ttf"
+    size 12
+    color "#2a0d24"
+    hover_color "#ffffff"
+    selected_color "#ffffff"
+    selected_hover_color "#ffffff"
+    insensitive_color "#a98a9f"
+    outlines []
+    xalign 0.5
+    yalign 0.42
+    text_align 0.5
+
+
+################################################################################
+# Main and Game Menu Screens
+################################################################################
+
+## Navigation screen ###########################################################
+##
+## This screen is included in the main and game menus, and provides navigation
+## to other menus, and to start the game.
+
+init python:
+    def FinishEnterName():
+        if not player: return
+        persistent.playername = player
+        renpy.hide_screen("name_input")
+        renpy.jump_out_of_context("start")
+
+screen navigation():
+
+    vbox:
+        style_prefix "navigation"
+
+        xpos gui.navigation_xpos
+        yalign 0.8
+
+        spacing gui.navigation_spacing
+
+        if not persistent.autoload or not main_menu:
+
+            if main_menu:
+
+                textbutton tr("New Game") action Show(screen="name_input", message=tr("What's your name?"), ok_action=Function(FinishEnterName))
+
+            else:
+
+                textbutton tr("History") action [ShowMenu("history"), SensitiveIf(renpy.get_screen("history") == None)]
+
+                textbutton tr("Save Game") action [ShowMenu("save"), SensitiveIf(renpy.get_screen("save") == None)]
+
+            textbutton tr("Load Game") action [ShowMenu("load"), SensitiveIf(renpy.get_screen("load") == None)]
+
+            if _in_replay:
+
+                textbutton tr("End Replay") action EndReplay(confirm=True)
+
+            elif not main_menu:
+                if persistent.playthrough != 3:
+                    textbutton tr("Main Menu") action MainMenu()
+                else:
+                    textbutton tr("Main Menu") action NullAction()
+
+            textbutton tr("Settings") action [ShowMenu("preferences"), SensitiveIf(renpy.get_screen("preferences") == None)]
+
+            #textbutton tr("About") action ShowMenu("about")
+
+            if main_menu:
+                textbutton T(u"Credits", u"Créditos") action [ShowMenu("creditos_mod"), SensitiveIf(renpy.get_screen("creditos_mod") == None)]
+
+            if renpy.variant("pc"):
+
+                ## Help isn't necessary or relevant to mobile devices.
+                textbutton tr("Help") action [Help("README.html"), Show(screen="dialog", message=tr("The help file has been opened in your browser."), ok_action=Hide("dialog"))]
+
+                ## The quit button is banned on iOS and unnecessary on Android.
+                textbutton tr("Quit") action Quit(confirm=not main_menu)
+
+            if main_menu:
+                hbox:
+                    spacing 18
+                    textbutton u"English":
+                        action SetField(persistent, "idioma", "en")
+                        size_group None
+                        text_size 22
+                        text_outlines (idioma_aceso if em_uso("en") else idioma_apagado)
+                    textbutton u"Português":
+                        action EscolhePt()
+                        size_group None
+                        text_size 22
+                        text_outlines (idioma_aceso if em_uso("pt") else idioma_apagado)
+        else:
+            timer 1.75 action Start("autoload_yurikill")
+
+
+style navigation_button is gui_button
+style navigation_button_text is gui_button_text
+
+style navigation_button:
+    size_group "navigation"
+    properties gui.button_properties("navigation_button")
+    hover_sound gui.hover_sound
+    activate_sound gui.activate_sound
+
+style navigation_button_text:
+    properties gui.button_text_properties("navigation_button")
+    font "mod_assets/p/c5_titulo.ttf"
+    color "#fff"
+    outlines [(4, text_outline_color, 0, 0), (2, text_outline_color, 2, 2)]
+    #outlines [(4, "#b59", 0, 0), (2, "#b59", 2, 2)]
+    hover_outlines [(4, "#fac", 0, 0), (2, "#fac", 2, 2)]
+    insensitive_outlines [(4, "#fce", 0, 0), (2, "#fce", 2, 2)]
+
+
+## Main Menu screen ############################################################
+##
+## Used to display the main menu when Ren'Py starts.
+##
+## http://www.renpy.org/doc/html/screen_special.html#main-menu
+
+screen main_menu():
+
+    # This ensures that any other menu screen is replaced.
+    tag menu
+
+    style_prefix "main_menu"
+
+    if persistent.ghost_menu:
+        add "white"
+        add "menu_art_y_ghost"
+        add "menu_art_n_ghost"
+    else:
+        if menu_bonito():
+            add "mn_fundo"
+        else:
+            add "menu_bg"
+        add "menu_art_y"
+        add "menu_art_n"
+        if menu_bonito():
+            add mnp("mn_lado") xpos 15 ypos 20 at mn_chega(1.2)
+        else:
+            frame:
+                pass
+
+            ## The use statement includes another screen inside this one. The actual
+            ## contents of the main menu are in the navigation screen.
+            use navigation
+
+    if not persistent.ghost_menu:
+        add "menu_particles"
+        add "menu_particles"
+        add "menu_particles"
+        if persistent.logo_paranoia is not True:
+            add ("menu_logo_lado" if menu_bonito() else "menu_logo")
+        elif menu_bonito():
+            add "menu_logo_paranoia"
+        else:
+            add "menu_logo_paranoia_ddlc"
+    if persistent.ghost_menu:
+        add "menu_art_s_ghost"
+        add "menu_art_m_ghost"
+    else:
+        if persistent.mod_terminou:
+            null
+        elif persistent.playthrough == 1 or persistent.playthrough == 2:
+            add "menu_art_s_glitch"
+        else:
+            add "menu_art_s"
+        add "menu_particles"
+        if persistent.playthrough != 4:
+            add "menu_art_m"
+        add "menu_fade"
+
+    # por ultimo, pra ficar na frente das meninas
+    if menu_bonito():
+        if persistent.autoload:
+            timer 1.75 action Start("autoload_yurikill")
+        else:
+            fixed at mn_chega_titulo:
+                use mn_navega(topo=298, junto=-4)
+                hbox:
+                    style "mn_caixa_hbox"
+                    xpos 40
+                    ypos 616
+                    spacing 4
+                    button:
+                        style "mn_lingua_area"
+                        action SetField(persistent, "idioma", "en")
+                        frame at mn_salto():
+                            style "mn_lingua"
+                            text u"English" style "mn_lingua_text"
+                    button:
+                        style "mn_lingua_area"
+                        action EscolhePt()
+                        frame at mn_salto():
+                            style "mn_lingua"
+                            text u"Português" style "mn_lingua_text"
+
+    if persistent.mod_terminou and not persistent.ghost_menu:
+        text T(u"If you need to talk to someone: findahelpline.com · US 988 · Brazil 188", u"Se você precisar conversar com alguém: CVV · ligue 188 · cvv.org.br"):
+            style "mn_ajuda"
+
+    if gui.show_name:
+
+        vbox:
+            text "[config.name!t]":
+                style "main_menu_title"
+
+            text "[config.version]":
+                style "main_menu_version"
+
+    key "K_ESCAPE" action Quit(confirm=False)
+
+    # a chavinha pendurada no canto (intro.rpy). Por ultimo, pra receber o Esc antes do Quit
+    if not persistent.ghost_menu:
+        add _menu_chave
+
+style main_menu_frame is empty
+style main_menu_vbox is vbox
+style main_menu_text is gui_text
+style main_menu_title is main_menu_text
+style main_menu_version is main_menu_text:
+    color "#000000"
+    size 16
+    outlines []
+
+style main_menu_frame:
+    xsize 310
+    yfill True
+
+    background "menu_nav"
+
+style main_menu_vbox:
+    xalign 1.0
+    xoffset -20
+    xmaximum 800
+    yalign 1.0
+    yoffset -46
+
+style main_menu_text:
+    xalign 1.0
+
+    layout "subtitle"
+    text_align 1.0
+    color gui.accent_color
+
+style main_menu_title:
+    size gui.title_text_size
+
+
+## Game Menu screen ############################################################
+##
+## This lays out the basic common structure of a game menu screen. It's called
+## with the screen title, and displays the background, title, and navigation.
+##
+## The scroll parameter can be None, or one of "viewport" or "vpgrid". When this
+## screen is intended to be used with one or more children, which are
+## transcluded (placed) inside it.
+
+screen game_menu_m():
+    $ persistent.menu_bg_m = True
+    add "gui/menu_bg_m.png"
+    timer 0.3 action Hide("game_menu_m")
+
+screen game_menu(title, scroll=None):
+
+    # Add the backgrounds.
+    if main_menu:
+        add gui.main_menu_background
+    else:
+        key "mouseup_3" action Return()
+        add gui.game_menu_background
+
+    style_prefix "game_menu"
+
+    frame:
+        style "game_menu_outer_frame"
+
+        hbox:
+
+            # Reserve space for the navigation section.
+            frame:
+                style "game_menu_navigation_frame"
+
+            frame:
+                style "game_menu_content_frame"
+
+                if scroll == "viewport":
+
+                    viewport:
+                        scrollbars "vertical"
+                        mousewheel True
+                        draggable True
+                        yinitial 1.0
+
+                        side_yfill True
+
+                        vbox:
+                            transclude
+
+                elif scroll == "vpgrid":
+
+                    vpgrid:
+                        cols 1
+                        yinitial 1.0
+
+                        scrollbars "vertical"
+                        mousewheel True
+                        draggable True
+
+                        side_yfill True
+
+                        transclude
+
+                else:
+
+                    transclude
+
+    use navigation
+
+    if not main_menu and persistent.playthrough == 2 and not persistent.menu_bg_m and renpy.random.randint(0, 49) == 0:
+        on "show" action Show("game_menu_m")
+
+    textbutton tr("Return"):
+        style "return_button"
+
+        action Return()
+
+    label title
+
+    if main_menu:
+        key "game_menu" action ShowMenu("main_menu")
+
+
+style game_menu_outer_frame is empty
+style game_menu_navigation_frame is empty
+style game_menu_content_frame is empty
+style game_menu_viewport is gui_viewport
+style game_menu_side is gui_side
+style game_menu_scrollbar is gui_vscrollbar
+
+style game_menu_label is gui_label
+style game_menu_label_text is gui_label_text
+
+style return_button is navigation_button
+style return_button_text is navigation_button_text
+
+style game_menu_outer_frame:
+    bottom_padding 30
+    top_padding 120
+
+    background "gui/overlay/game_menu.png"
+
+style game_menu_navigation_frame:
+    xsize 280
+    yfill True
+
+style game_menu_content_frame:
+    left_margin 40
+    right_margin 20
+    top_margin 10
+
+style game_menu_viewport:
+    xsize 920
+
+style game_menu_vscrollbar:
+    unscrollable gui.unscrollable
+
+style game_menu_side:
+    spacing 10
+
+style game_menu_label:
+    xpos 50
+    ysize 120
+
+style game_menu_label_text:
+    font "mod_assets/p/c5_titulo.ttf"
+    size gui.title_text_size
+    color "#fff"
+    outlines [(6, text_outline_color, 0, 0), (3, text_outline_color, 2, 2)]
+    #outlines [(6, "#b59", 0, 0), (3, "#b59", 2, 2)]
+    yalign 0.5
+
+style return_button:
+    xpos gui.navigation_xpos
+    yalign 1.0
+    yoffset -30
+
+
+## About screen ################################################################
+##
+## This screen gives credit and copyright information about the game and Ren'Py.
+##
+## There's nothing special about this screen, and hence it also serves as an
+## example of how to make a custom screen.
+
+screen about():
+
+    tag menu
+
+    ## This use statement includes the game_menu screen inside this one. The
+    ## vbox child is then included inside the viewport inside the game_menu
+    ## screen.
+    use game_menu(_("About"), scroll="viewport"):
+
+        style_prefix "about"
+
+        vbox:
+
+            label "[config.name!t]"
+            text _("Version [config.version!t]\n")
+
+            ## gui.about is usually set in options.rpy.
+            if gui.about:
+                text "[gui.about!t]\n"
+
+            text _("Made with {a=https://www.renpy.org/}Ren'Py{/a} [renpy.version_only].\n\n[renpy.license!t]")
+
+
+## This is redefined in options.rpy to add text to the about screen.
+define gui.about = ""
+
+
+style about_label is gui_label
+style about_label_text is gui_label_text
+style about_text is gui_text
+
+style about_label_text:
+    size gui.label_text_size
+
+
+## Load and Save screens #######################################################
+##
+## These screens are responsible for letting the player save the game and load
+## it again. Since they share nearly everything in common, both are implemented
+## in terms of a third screen, file_slots.
+##
+## https://www.renpy.org/doc/html/screen_special.html#save
+## https://www.renpy.org/doc/html/screen_special.html#load
+
+screen save():
+
+    tag menu
+
+    if menu_bonito():
+        use mn_saves(tr("Save"))
+    else:
+        use file_slots(tr("Save"))
+
+
+screen load():
+
+    tag menu
+
+    if menu_bonito():
+        use mn_saves(tr("Load"))
+    else:
+        use file_slots(tr("Load"))
+
+init python:
+    def FileActionMod(name, page=None, **kwargs):
+        if persistent.playthrough == 1 and not persistent.deleted_saves and renpy.current_screen().screen_name[0] == "load" and FileLoadable(name):
+            return Show(screen="dialog", message="File error: \"characters/sayori.chr\"\n\nThe file is missing or corrupt.",
+                ok_action=Show(screen="dialog", message="The save file is corrupt. Starting a new game.", ok_action=Function(renpy.full_restart, label="start")))
+        elif persistent.playthrough == 3 and renpy.current_screen().screen_name[0] == "save":
+            return Show(screen="dialog", message="There's no point in saving anymore.\nDon't worry, I'm not going anywhere.", ok_action=Hide("dialog"))
+        else:
+            return FileAction(name)
+
+
+screen file_slots(title):
+
+    default page_name_value = FilePageNameInputValue(pattern=tr("Page {}"))
+
+    use game_menu(title):
+
+        fixed:
+
+            ## This ensures the input will get the enter event before any of the
+            ## buttons do.
+            order_reverse True
+
+            # The page name, which can be edited by clicking on a button.
+
+            button:
+                style "page_label"
+
+                #key_events True
+                xalign 0.5
+                #action page_name_value.Toggle()
+
+                input:
+                    style "page_label_text"
+                    value page_name_value
+
+            ## The grid of file slots.
+            grid gui.file_slot_cols gui.file_slot_rows:
+                style_prefix "slot"
+
+                xalign 0.5
+                yalign 0.5
+
+                spacing gui.slot_spacing
+
+                for i in range(gui.file_slot_cols * gui.file_slot_rows):
+
+                    $ slot = i + 1
+
+                    button:
+                        action FileActionMod(slot)
+
+                        has vbox
+
+                        add FileScreenshot(slot) xalign 0.5
+
+                        text FileTime(slot, format=tr("{#file_time}%A, %B %d %Y, %H:%M"), empty=tr("empty slot")):
+                            style "slot_time_text"
+
+                        text FileSaveName(slot):
+                            style "slot_name_text"
+
+                        key "save_delete" action FileDelete(slot)
+
+            ## Buttons to access other pages.
+            hbox:
+                style_prefix "page"
+
+                xalign 0.5
+                yalign 1.0
+
+                spacing gui.page_spacing
+
+                #textbutton tr("<") action FilePagePrevious(max=9, wrap=True)
+
+                #textbutton tr("{#auto_page}A") action FilePage("auto")
+
+                #textbutton tr("{#quick_page}Q") action FilePage("quick")
+
+                # range(1, 10) gives the numbers from 1 to 9.
+                for page in range(1, 10):
+                    textbutton "[page]" action FilePage(page)
+
+                #textbutton tr(">") action FilePageNext(max=9, wrap=True)
+
+
+style page_label is gui_label
+style page_label_text is gui_label_text
+style page_button is gui_button
+style page_button_text is gui_button_text
+
+style slot_button is gui_button
+style slot_button_text is gui_button_text
+style slot_time_text is slot_button_text
+style slot_name_text is slot_button_text
+
+style page_label:
+    xpadding 50
+    ypadding 3
+
+style page_label_text:
+    color "#000"
+    outlines []
+    text_align 0.5
+    layout "subtitle"
+    hover_color gui.hover_color
+
+style page_button:
+    properties gui.button_properties("page_button")
+
+style page_button_text:
+    properties gui.button_text_properties("page_button")
+    outlines []
+
+style slot_button:
+    properties gui.button_properties("slot_button")
+    idle_background Frame("gui/button/slot_idle_background.png", gui.choice_button_borders)
+    hover_background Frame("gui/button/slot_hover_background.png", gui.choice_button_borders)
+
+style slot_button_text:
+    properties gui.button_text_properties("slot_button")
+    color "#666"
+    outlines []
+
+
+## Preferences screen ##########################################################
+##
+## The preferences screen allows the player to configure the game to better suit
+## themselves.
+##
+## https://www.renpy.org/doc/html/screen_special.html#preferences
+
+screen preferences():
+    tag menu
+    predict False
+
+    if menu_bonito():
+        use mn_opcoes
+    else:
+        use preferencias_ddlc
+
+
+screen preferencias_ddlc():
+
+    if renpy.mobile:
+        $ cols = 2
+    else:
+        $ cols = 4
+
+    use game_menu(tr("Settings"), scroll="viewport"):
+
+        vbox:
+            xoffset 50
+
+            hbox:
+                box_wrap True
+
+                if renpy.variant("pc"):
+
+                    vbox:
+                        style_prefix "radio"
+                        label tr("Display")
+                        textbutton tr("Window") action [Preference("display", "window"), SetField(persistent, "tela_cheia", False), SelectedIf(bool(_preferences.fullscreen) == False)]
+                        textbutton tr("Fullscreen") action [Preference("display", "fullscreen"), SetField(persistent, "tela_cheia", True), SelectedIf(bool(_preferences.fullscreen) == True)]
+                if config.developer:
+                    vbox:
+                        style_prefix "radio"
+                        label tr("Rollback Side")
+                        textbutton tr("Disable") action Preference("rollback side", "disable")
+                        textbutton tr("Left") action Preference("rollback side", "left")
+                        textbutton tr("Right") action Preference("rollback side", "right")
+
+                vbox:
+                    style_prefix "radio"
+                    label tr("Language")
+                    textbutton u"English" action SetField(persistent, "idioma", "en")
+                    textbutton u"Português" action EscolhePt()
+
+                vbox:
+                    style_prefix "check"
+                    label tr("Skip")
+                    textbutton tr("Unseen Text") action Preference("skip", "toggle")
+                    textbutton tr("After Choices") action Preference("after choices", "toggle")
+                    #textbutton tr("Transitions") action InvertSelected(Preference("transitions", "toggle"))
+
+                vbox:
+                    style_prefix "radio"
+                    label tr("Interface")
+                    textbutton tr("Clean") action SetField(persistent, "interface", "limpo")
+                    textbutton u"Liquid Glass" action SetField(persistent, "interface", "vidro")
+                    textbutton u"DDLC" action SetField(persistent, "interface", "ddlc")
+
+                vbox:
+                    style_prefix "radio"
+                    label T(u"Menus", u"Menus")
+                    textbutton T(u"New", u"Novos") action SetField(persistent, "menu_novo", True)
+                    textbutton T(u"Original", u"Originais") action SetField(persistent, "menu_novo", False)
+
+                vbox:
+                    style_prefix "radio"
+                    label T(u"Menu logo", u"Logo do menu")
+                    textbutton u"Paranoia" action SetField(persistent, "logo_paranoia", True)
+                    textbutton T(u"Default", u"Padrão") action SetField(persistent, "logo_paranoia", False)
+
+                vbox:
+                    style_prefix "radio"
+                    label tr("Choices")
+                    textbutton tr("Heart") action SetField(persistent, "escolha_efeito", "coracao")
+                    textbutton tr("Glass") action SetField(persistent, "escolha_efeito", "vidro")
+
+                vbox:
+                    style_prefix "radio"
+                    label tr("Scares")
+                    textbutton tr("On") action SetField(persistent, "sustos", True)
+                    textbutton tr("Off") action SetField(persistent, "sustos", False)
+
+                ## Additional vboxes of type "radio_pref" or "check_pref" can be
+                ## added here, to add additional creator-defined preferences.
+
+            null height (4 * gui.pref_spacing)
+
+            hbox:
+                style_prefix "slider"
+                box_wrap True
+
+                vbox:
+
+                    label tr("Text Speed")
+
+                    #bar value Preference("text speed")
+                    bar value FieldValue(_preferences, "text_cps", range=180, max_is_zero=False, style="slider", offset=20)
+
+                    label tr("Auto-Forward Time")
+
+                    bar value Preference("auto-forward time")
+
+                vbox:
+
+                    if config.has_music:
+                        label tr("Music Volume")
+
+                        hbox:
+                            bar value Preference("music volume")
+
+                    if config.has_sound:
+
+                        label tr("Sound Volume")
+
+                        hbox:
+                            bar value Preference("sound volume")
+
+                            if config.sample_sound:
+                                textbutton tr("Test") action Play("sound", config.sample_sound)
+
+
+                    if config.has_voice:
+                        label tr("Voice Volume")
+
+                        hbox:
+                            bar value Preference("voice volume")
+
+                            if config.sample_voice:
+                                textbutton tr("Test") action Play("voice", config.sample_voice)
+
+                    if config.has_music or config.has_sound or config.has_voice:
+                        null height gui.pref_spacing
+
+                        textbutton tr("Mute All"):
+                            action Preference("all mute", "toggle")
+                            style "mute_all_button"
+    text "v[config.version]":
+                xalign 1.0 yalign 1.0
+                xoffset -10 yoffset -10
+                style "main_menu_version"
+
+style pref_label is gui_label
+style pref_label_text is gui_label_text
+style pref_vbox is vbox
+
+style radio_label is pref_label
+style radio_label_text is pref_label_text
+style radio_button is gui_button
+style radio_button_text is gui_button_text
+style radio_vbox is pref_vbox
+
+style check_label is pref_label
+style check_label_text is pref_label_text
+style check_button is gui_button
+style check_button_text is gui_button_text
+style check_vbox is pref_vbox
+
+style slider_label is pref_label
+style slider_label_text is pref_label_text
+style slider_slider is gui_slider
+style slider_button is gui_button
+style slider_button_text is gui_button_text
+style slider_pref_vbox is pref_vbox
+
+style mute_all_button is check_button
+style mute_all_button_text is check_button_text
+
+style pref_label:
+    top_margin gui.pref_spacing
+    bottom_margin 2
+
+style pref_label_text:
+    font "mod_assets/p/c5_titulo.ttf"
+    size 21
+    color "#fff"
+    outlines [(3, "#b59", 0, 0), (1, "#b59", 1, 1)]
+    yalign 1.0
+
+style pref_vbox:
+    xsize 225
+
+style radio_vbox:
+    spacing gui.pref_button_spacing
+
+style radio_button:
+    properties gui.button_properties("radio_button")
+    foreground "gui/button/check_[prefix_]foreground.png"
+
+style radio_button_text:
+    properties gui.button_text_properties("radio_button")
+    font "mod_assets/p/c5_texto.ttf"
+    size 19
+    outlines []
+
+style check_vbox:
+    spacing gui.pref_button_spacing
+
+style check_button:
+    properties gui.button_properties("check_button")
+    foreground "gui/button/check_[prefix_]foreground.png"
+
+style check_button_text:
+    properties gui.button_text_properties("check_button")
+    font "mod_assets/p/c5_texto.ttf"
+    size 19
+    outlines []
+
+style slider_slider:
+    xsize 350
+
+style slider_button:
+    properties gui.button_properties("slider_button")
+    yalign 0.5
+    left_margin 10
+
+style slider_button_text:
+    properties gui.button_text_properties("slider_button")
+
+style slider_vbox:
+    xsize 450
+
+
+## History screen ##############################################################
+##
+## This is a screen that displays the dialogue history to the player. While
+## there isn't anything special about this screen, it does have to access the
+## dialogue history stored in _history_list.
+##
+## https://www.renpy.org/doc/html/history.html
+
+screen history():
+    tag menu
+    predict False
+
+    if menu_bonito():
+        use mn_historico
+    else:
+        use historico_ddlc
+
+
+screen historico_ddlc():
+    predict False
+
+    use game_menu(tr("History"), scroll=("vpgrid" if gui.history_height else "viewport")):
+        style_prefix "history"
+        for h in _history_list:
+            window:
+                has fixed:
+                    yfit True
+                if h.who:
+                    label h.who:
+                        style "history_name"
+                        if "color" in h.who_args:
+                            text_color h.who_args["color"]
+                $ what = filter_text_tags(h.what, allow=set([]))
+                text what:
+                    substitute False
+        if not _history_list:
+            label tr("The dialogue history is empty.")
+            
+python early:
+    import renpy.text.textsupport as textsupport
+    from renpy.text.textsupport import TAG, PARAGRAPH
+    def filter_text_tags(s, allow=None, deny=None):
+        if (allow is None) and (deny is None):
+            raise Exception("Only one of the allow and deny keyword arguments should be given to filter_text_tags.")
+        if (allow is not None) and (deny is not None):
+            raise Exception("Only one of the allow and deny keyword arguments should be given to filter_text_tags.")
+        tokens = textsupport.tokenize(unicode(s))
+        rv = [ ]
+        for tokentype, text in tokens:
+            if tokentype == PARAGRAPH:
+                rv.append("\n")
+            elif tokentype == TAG:
+                kind = text.partition("=")[0]
+                if kind and (kind[0] == "/"):
+                    kind = kind[1:]
+                if allow is not None:
+                    if kind in allow:
+                        rv.append("{" + text + "}")
+                else:
+                    if kind not in deny:
+                        rv.append("{" + text + "}")
+            else:
+                rv.append(text)
+        return "".join(rv)
+ 
+style history_window is empty
+
+style history_name is gui_label
+style history_name_text is gui_label_text
+style history_text is gui_text
+
+style history_text is gui_text
+
+style history_label is gui_label
+style history_label_text is gui_label_text
+
+style history_window:
+    xfill True
+    ysize gui.history_height
+
+style history_name:
+    xpos gui.history_name_xpos
+    xanchor gui.history_name_xalign
+    ypos gui.history_name_ypos
+    xsize gui.history_name_width
+
+style history_name_text:
+    min_width gui.history_name_width
+    text_align gui.history_name_xalign
+
+style history_text:
+    xpos gui.history_text_xpos
+    ypos gui.history_text_ypos
+    xanchor gui.history_text_xalign
+    xsize gui.history_text_width
+    min_width gui.history_text_width
+    text_align gui.history_text_xalign
+    layout ("subtitle" if gui.history_text_xalign else "tex")
+
+style history_label:
+    xfill True
+
+style history_label_text:
+    xalign 0.5
+
+
+## Help screen #################################################################
+##
+## A screen that gives information about key and mouse bindings. It uses other
+## screens (keyboard_help, mouse_help, and gamepad_help) to display the actual
+## help.
+
+#screen help():
+#
+#    tag menu
+#
+#    default device = "keyboard"
+#
+#    use game_menu(tr("Help"), scroll="viewport"):
+#
+#        style_prefix "help"
+#
+#        vbox:
+#            spacing 15
+#
+#            hbox:
+#
+#                textbutton tr("Keyboard") action SetScreenVariable("device", "keyboard")
+#                textbutton tr("Mouse") action SetScreenVariable("device", "mouse")
+#
+#                if GamepadExists():
+#                    textbutton tr("Gamepad") action SetScreenVariable("device", "gamepad")
+#
+#            if device == "keyboard":
+#                use keyboard_help
+#            elif device == "mouse":
+#                use mouse_help
+#            elif device == "gamepad":
+#                use gamepad_help
+#
+#
+#screen keyboard_help():
+#
+#    hbox:
+#        label tr("Enter")
+#        text tr("Advances dialogue and activates the interface.")
+#
+#    hbox:
+#        label tr("Space")
+#        text tr("Advances dialogue without selecting choices.")
+#
+#    hbox:
+#        label tr("Arrow Keys")
+#        text tr("Navigate the interface.")
+#
+#    hbox:
+#        label tr("Escape")
+#        text tr("Accesses the game menu.")
+#
+#    hbox:
+#        label tr("Ctrl")
+#        text tr("Skips dialogue while held down.")
+#
+#    hbox:
+#        label tr("Tab")
+#        text tr("Toggles dialogue skipping.")
+#
+#    hbox:
+#        label tr("Page Up")
+#        text tr("Rolls back to earlier dialogue.")
+#
+#    hbox:
+#        label tr("Page Down")
+#        text tr("Rolls forward to later dialogue.")
+#
+#    hbox:
+#        label "H"
+#        text tr("Hides the user interface.")
+#
+#    hbox:
+#        label "S"
+#        text tr("Takes a screenshot.")
+#
+#    hbox:
+#        label "V"
+#        text tr("Toggles assistive {a=https://www.renpy.org/l/voicing}self-voicing{/a}.")
+#
+#
+#screen mouse_help():
+#
+#    hbox:
+#        label tr("Left Click")
+#        text tr("Advances dialogue and activates the interface.")
+#
+#    hbox:
+#        label tr("Middle Click")
+#        text tr("Hides the user interface.")
+#
+#    hbox:
+#        label tr("Right Click")
+#        text tr("Accesses the game menu.")
+#
+#    hbox:
+#        label tr("Mouse Wheel Up\nClick Rollback Side")
+#        text tr("Rolls back to earlier dialogue.")
+#
+#    hbox:
+#        label tr("Mouse Wheel Down")
+#        text tr("Rolls forward to later dialogue.")
+#
+#
+#screen gamepad_help():
+#
+#    hbox:
+#        label tr("Right Trigger\nA/Bottom Button")
+#        text tr("Advance dialogue and activates the interface.")
+#
+#    hbox:
+#        label ("Left Trigger\nLeft Shoulder")
+#        text tr("Roll back to earlier dialogue.")
+#
+#    hbox:
+#        label tr("Right Shoulder")
+#        text tr("Roll forward to later dialogue.")
+#
+#    hbox:
+#        label tr("D-Pad, Sticks")
+#        text tr("Navigate the interface.")
+#
+#    hbox:
+#        label tr("Start, Guide")
+#        text tr("Access the game menu.")
+#
+#    hbox:
+#        label tr("Y/Top Button")
+#        text tr("Hides the user interface.")
+#
+#    textbutton tr("Calibrate") action GamepadCalibrate()
+#
+#
+#style help_button is gui_button
+#style help_button_text is gui_button_text
+#style help_label is gui_label
+#style help_label_text is gui_label_text
+#style help_text is gui_text
+#
+#style help_button:
+#    properties gui.button_properties("help_button")
+#    xmargin 8
+#
+#style help_button_text:
+#    properties gui.button_text_properties("help_button")
+#
+#style help_label:
+#    xsize 250
+#    right_padding 20
+#
+#style help_label_text:
+#    size gui.text_size
+#    xalign 1.0
+#    text_align 1.0
+
+
+
+################################################################################
+## Additional screens
+################################################################################
+
+
+## Confirm screen ##############################################################
+##
+## The confirm screen is called when Ren'Py wants to ask the player a yes or no
+## question.
+##
+## http://www.renpy.org/doc/html/screen_special.html#confirm
+
+screen name_input(message, ok_action):
+
+    ## Ensure other screens do not get input while this screen is displayed.
+    modal True
+
+    zorder 200
+
+    style_prefix "confirm"
+
+    add "gui/overlay/confirm.png"
+    key "K_RETURN" action [Play("sound", gui.activate_sound), ok_action]
+
+    frame:
+
+        vbox:
+            xalign .5
+            yalign .5
+            spacing 30
+
+            label tr(message):
+                style "confirm_prompt"
+                xalign 0.5
+
+            input default "" value VariableInputValue("player") length 12 allow "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+            #hbox:
+            #    xalign 0.5
+            #    style_prefix "radio_pref"
+            #    textbutton "Male" action NullAction()
+            #    textbutton "Female" action NullAction()
+            hbox:
+                xalign 0.5
+                spacing 100
+
+                textbutton tr("OK") action ok_action
+                textbutton tr("Back") action Hide("name_input")
+
+screen dialog(message, ok_action):
+
+    ## Ensure other screens do not get input while this screen is displayed.
+    modal True
+
+    zorder 200
+
+    style_prefix "confirm"
+
+    add "gui/overlay/confirm.png"
+
+    frame:
+
+        vbox:
+            xalign .5
+            yalign .5
+            spacing 30
+
+            label tr(message):
+                style "confirm_prompt"
+                xalign 0.5
+
+            hbox:
+                xalign 0.5
+                spacing 100
+
+                textbutton tr("OK") action ok_action
+
+image confirm_glitch:
+    "gui/overlay/confirm_glitch.png"
+    pause 0.02
+    "gui/overlay/confirm_glitch2.png"
+    pause 0.02
+    repeat
+
+screen confirm(message, yes_action, no_action):
+
+    ## Ensure other screens do not get input while this screen is displayed.
+    modal True
+
+    zorder 200
+
+    style_prefix "confirm"
+
+    add "gui/overlay/confirm.png"
+
+    frame:
+
+        vbox:
+            xalign .5
+            yalign .5
+            spacing 30
+
+            if in_sayori_kill and message == layout.QUIT:
+                add "confirm_glitch" xalign 0.5
+
+            else:
+                label tr(message):
+                    style "confirm_prompt"
+                    xalign 0.5
+
+            hbox:
+                xalign 0.5
+                spacing 100
+
+                textbutton tr("Yes") action yes_action
+                textbutton tr("No") action no_action
+
+    ## Right-click and escape answer "no".
+    #key "game_menu" action no_action
+
+
+style confirm_frame is gui_frame
+style confirm_prompt is gui_prompt
+style confirm_prompt_text is gui_prompt_text
+style confirm_button is gui_medium_button
+style confirm_button_text is gui_medium_button_text
+
+style confirm_frame:
+    background ConditionSwitch("menu_bonito()", mnb("mn_dialogo"), "True", Frame("gui/frame.png", gui.confirm_frame_borders, tile=gui.frame_tile))
+    padding gui.confirm_frame_borders.padding
+    xalign .5
+    yalign .5
+
+style confirm_prompt_text:
+    color "#000"
+    outlines []
+    text_align 0.5
+    layout "subtitle"
+
+style confirm_button:
+    properties gui.button_properties("confirm_button")
+    hover_sound gui.hover_sound
+    activate_sound gui.activate_sound
+
+style confirm_button_text is navigation_button_text:
+    properties gui.button_text_properties("confirm_button")
+
+
+## Skip indicator screen #######################################################
+##
+## The skip_indicator screen is displayed to indicate that skipping is in
+## progress.
+##
+## https://www.renpy.org/doc/html/screen_special.html#skip-indicator
+screen fake_skip_indicator():
+    use skip_indicator
+
+screen skip_indicator():
+
+    zorder 100
+    style_prefix "skip"
+
+    frame:
+
+        hbox:
+            spacing 6
+
+            text tr("Skipping")
+
+            text "▸" at delayed_blink(0.0, 1.0) style "skip_triangle"
+            text "▸" at delayed_blink(0.2, 1.0) style "skip_triangle"
+            text "▸" at delayed_blink(0.4, 1.0) style "skip_triangle"
+
+
+## This transform is used to blink the arrows one after another.
+transform delayed_blink(delay, cycle):
+    alpha .5
+
+    pause delay
+
+    block:
+        linear .2 alpha 1.0
+        pause .2
+        linear .2 alpha 0.5
+        pause (cycle - .4)
+        repeat
+
+
+style skip_frame is empty
+style skip_text is gui_text
+style skip_triangle is skip_text
+
+style skip_frame:
+    ypos gui.skip_ypos
+    background Frame("gui/skip.png", gui.skip_frame_borders, tile=gui.frame_tile)
+    padding gui.skip_frame_borders.padding
+
+style skip_text:
+    size gui.notify_text_size
+
+style skip_triangle:
+    # We have to use a font that has the BLACK RIGHT-POINTING SMALL TRIANGLE
+    # glyph in it.
+    font "DejaVuSans.ttf"
+
+
+## Notify screen ###############################################################
+##
+## The notify screen is used to show the player a message. (For example, when
+## the game is quicksaved or a screenshot has been taken.)
+##
+## https://www.renpy.org/doc/html/screen_special.html#notify-screen
+
+screen notify(message):
+
+    zorder 100
+    style_prefix "notify"
+
+    frame at notify_appear:
+        text message
+
+    timer 3.25 action Hide('notify')
+
+
+transform notify_appear:
+    on show:
+        alpha 0
+        linear .25 alpha 1.0
+    on hide:
+        linear .5 alpha 0.0
+
+
+style notify_frame is empty
+style notify_text is gui_text
+
+style notify_frame:
+    ypos gui.notify_ypos
+
+    background Frame("gui/notify.png", gui.notify_frame_borders, tile=gui.frame_tile)
+    padding gui.notify_frame_borders.padding
+
+style notify_text:
+    size gui.notify_text_size
+
+## NVL screen ##################################################################
+##
+## This screen is used for NVL-mode dialogue and menus.
+##
+## http://www.renpy.org/doc/html/screen_special.html#nvl
+
+
+screen nvl(dialogue, items=None):
+
+    window:
+        style "nvl_window"
+
+        has vbox:
+            spacing gui.nvl_spacing
+
+        ## Displays dialogue in either a vpgrid or the vbox.
+        if gui.nvl_height:
+
+            vpgrid:
+                cols 1
+                yinitial 1.0
+
+                use nvl_dialogue(dialogue)
+
+        else:
+
+            use nvl_dialogue(dialogue)
+
+        ## Displays the menu, if given. The menu may be displayed incorrectly if
+        ## config.narrator_menu is set to True, as it is above.
+        for i in items:
+
+            textbutton i.caption:
+                action i.action
+                style "nvl_button"
+
+    add SideImage() xalign 0.0 yalign 1.0
+
+
+screen nvl_dialogue(dialogue):
+
+    for d in dialogue:
+
+        window:
+            id d.window_id
+
+            fixed:
+                yfit gui.nvl_height is None
+
+                if d.who is not None:
+
+                    text d.who:
+                        id d.who_id
+
+                text d.what:
+                    id d.what_id
+
+init python:
+    import subprocess
+
+    cursor = 0
+    osName = ""
+
+    def fakePercent(st, at, winver):
+        
+        if int(0 + (st * 5)) < 100:
+            percent = int(0 + (st * 5))
+        else:
+            percent = 100
+
+        if winver == 8:
+            d = Text("we'll restart for you. (" + str(percent) + "% complete)\n", style="bsod_win8_text", size=26)
+        else:
+            d = Text(str(percent) + "% complete", style="bsod_win10_text", line_leading=25)
+
+        if percent < 100:
+            return d, renpy.random.randint(1, 3)
+        else:
+            return d, None
+
+    def constantCursor(st, at):
+        global cursor
+        if cursor == 0:
+            cursor = 1
+            return Text("  _", style="bsod_linux_text"), 0.5
+        else:
+            cursor = 0
+            return Text("   ", style="bsod_linux_text"), 0.5
+
+    
+    if renpy.windows:
+        osName = subprocess.check_output("wmic os get version", shell=True).replace("\r", "").replace(" ", "").replace("\n", "").replace("Version ", "")
+
+## BSOD screen ##################################################################
+##
+## This screen is used to fake BSOD/kernel panic a player's computer on all
+## platforms (Mobile devices defaults to the Linux BSOD).
+##
+## Syntax:
+##     bsodCode - The error code message you want to show the player. Defaults to 
+##                DDLC_ESCAPE_PLAN_FAILED if no message is given.
+##     bsodFile (Windows 7 and Linux Only) - The fake file name that caused the 
+##                error. Defaults to libGLESv2.dll if no file name is given.
+##     rsod (Windows 11 Only) - Swaps the Windows 11 BSOD with a RSOD.
+
+screen bsod(bsodCode="DDLC_ESCAPE_PLAN_FAILED", bsodFile="libGLESv2.dll", rsod=False):
+
+    layer "master"
+
+    if renpy.windows:
+
+        if osName < "6.2.9200": # Windows 7
+            
+            add Solid("#000082")
+            
+            vbox:
+
+                style_prefix "bsod_win7"
+
+                text "A problem has been detected and Windows has been shut down to prevent damage to your computer." 
+                text "The problem seems to be caused by the following file: " + bsodFile.upper()
+                text bsodCode.upper()
+                text "If this is the first time you've seen this Stop error screen, restart your computer. If this screens appears again, follow these steps:"
+                text "Check to make sure any new hardware or software is properly installed. If this is a new installation, ask your hardware or software manufacturer for any Windows updates you might need."
+                text "If problems continue, disable or remove any newly installed hardware or software. Disable BIOS memory options such as caching or shadowing. If you need to use Safe Mode to remove or disable components, restart your computer, press F8 to select Advanced Startup Options, and then select Safe Mode."
+                text "Technical information:"
+                text "*** STOP: 0x00000051 (OXFD69420, 0x00000005, OXFBF92317" + ", 0x00000000)\n"
+                text "*** " + bsodFile.upper() + "  -  Address FBF92317 base at FBF102721, Datestamp 3d6dd67c"
+
+        elif osName >= "6.2.9200" and osName < "10.0.10240": # Windows 8/8.1
+            
+            add Solid("#1273aa")
+
+            style_prefix "bsod_win8"
+            
+            vbox:
+
+                xalign 0.5
+                yalign 0.4
+
+                text ":(" style "bsod_win8_sad_text"
+                text "Your PC ran into a problem and needs to restart." 
+                text "We're just collecting some error info, and then"
+                add DynamicDisplayable(fakePercent, 8)
+                text "If you'd like to know more, you can search online later for this error: " + bsodCode.upper() style "bsod_win8_sub_text"
+            
+        else: # Windows 10 (up to 21H1)/Windows 11/Windows 11 RSOD
+            
+            if osName >= "10.0.10240" and osName <= "10.0.22000":
+
+                add Solid("#0078d7")
+
+            else:
+
+                if not rsod:
+
+                    add Solid("#000000")
+                    python:
+                        blackCol = "#0078d7"
+
+                else: 
+
+                    add Solid("#d40e0eff")
+                    python:
+                        blackCol = "#f00"
+
+            style_prefix "bsod_win10"
+
+            vbox:
+
+                xalign 0.3
+                yalign 0.3
+
+                text ":(" style "bsod_win10_sad_text"
+
+                if osName >= "10.0.10240" and osName < "10.0.22000":
+
+                    text "Your PC ran into a problem and needs to restart. We're"
+                    text "just collecting some error info, and then we'll restart for"
+                    text "you."
+
+                else:
+
+                    text "Your device ran into a problem and needs to restart."
+                    text "We're just collecting some error info, and then you can"
+                    text "restart."
+
+                add DynamicDisplayable(fakePercent, 10)
+
+                hbox:
+
+                    if osName >= "10.0.10240" and osName < "10.0.22000":
+
+                        vbox:
+                            text "" line_leading -3
+                            add im.MatrixColor("mod_assets/frame.png", im.matrix.colorize("#0078d7", "#fff"), ) at bsod_qrcode(100)
+                        vbox:
+                            xpos 0.03
+                            spacing 4
+                            text "For more information about this issue and possible fixes, visit https://www.windows.com/stopcode" style "bsod_win10_info_text" line_leading 25
+                            text "If you call a support person, give them this info:" style "bsod_win10_sub_text" line_leading 25
+                            text "Stop code: " + bsodCode.upper() style "bsod_win10_sub_text"
+
+                    else:
+                        
+                        vbox:
+                            text "" line_leading -3
+                            add im.MatrixColor("mod_assets/frame.png", im.matrix.colorize(blackCol, "#fff"), ) at bsod_qrcode(150)
+                        vbox:
+                            xpos 0.03
+                            spacing 4
+                            text "For more information about this issue and possible fixes, visit" style "bsod_win10_info_text" line_leading 25
+                            text "https://www.windows.com/stopcode\n" style "bsod_win10_info_text"
+                            text "If you call a support person, give them this info:" style "bsod_win10_sub_text" 
+                            text "Stop code: " + bsodCode.upper() style "bsod_win10_sub_text"
+        
+    elif renpy.macintosh:
+
+        add Solid("#222")
+
+        add im.MatrixColor("mod_assets/DDLCModTemplateLogo.png", im.matrix.desaturate() * im.matrix.brightness(-0.36)) at bsod_qrcode(440) xalign 0.5 yalign 0.54
+        vbox:
+
+            style_prefix "bsod_mac"
+            xalign 0.53
+            yalign 0.51
+            
+            text "You need to restart your computer. Hold down the Power\n" 
+            text "button until it turns off, then press the Power button again." line_spacing 25
+            text "Redémarrez l'ordinateur. Enfoncez le bouton de démarrage\n"
+            text "jusqu'à l'extinction, puis appuyez dessus une nouvelle fois." line_spacing 25
+            text "Debe reiniciar el o rdenador. Mantenga pulsado el botón de\n" 
+            text "arranque hasta que se apague y luego vuelva a pulsarlo." line_spacing 25
+            text "Sie müssen den Computer neu starten. Halten Sie den\n" 
+            text "Ein-/Ausschalter gedrückt bis das Gerät ausgeschaltet ist\n" 
+            text "und drücken Sie ihn dann erneut." line_spacing 25
+            text "Devi riavviare il computer. Tieni premuto il pulsante di\n" 
+            text "accensione finché non si spegne, quindi premi di nuovo il\n" 
+            text "pulsante di accensione." 
+
+    else:
+        
+        add Solid("#000")
+
+        vbox:
+            style_prefix "bsod_linux"
+
+            text "metaverse-pci.c:v[config.version] 9/22/2017 Metaverse Enterprise Solutions\n"
+            text "  https://www.metaverse-enterprise.com/network/metaverse-pci.html"
+            text "hda0: METAVERSE ENTERPRISE VIRTUAL HARDDISK, ATA DISK drive"
+            text "ide0 at 0x1f0 - 0x1f7, 0x3f6 on irq 14"
+            text "hdc: METAVERSE ENTERPRISE VIRTUAL CD-ROM, ATAPI CD/DVD-ROM drive"
+            text "ide1 at 0x444 - 0x910, 0x211 on irq 15"
+            text "fd0: METAVERSE ENTERPRISE VIRTUAL FLOPPY, ATA FLOPPY drive"
+            text "ide2 at 0x7363-0x6e6565, 0x4569 on irq 16"
+            text "ACPI: PCI Interrupt Link [[LNKC]] ebabked at IRQ 10"
+            text "ACPI: PCI Interrupt 0000:00:03:.0[[A]] -> Link [[LNKC]] -> GSI 10 (level, low) -> IRQ 10"
+            text "eno1: Metaverse Enterprise LIB-0922 found at 0xc453, IRQ 10, 09:10:21:86:75:30"
+            text "hda: max request size: 512KiB"
+            text "hda: 2147483648 sectors (1 TB) w/256KiB Cache, CHS=178/255/63, (U)DMA"
+            text "hda: hda1"
+            text "hdc: ATAPI 4x CD-ROM drive, 512kB Cache, (U)DMA"
+            text "Uniform CD-ROM driver Revision: 3.20"
+            text "Done."
+            text "Begin: DDLC.so"
+            text "Done."
+            text "DDLC.so: global natsukiTime undeclared."
+            text "DDLC.so: global sayoriTime undeclared."
+            text "DDLC.so: global yuriTime undeclared."
+            text "DDLC.so: global monikaTime undeclared."
+            text "DDLC.so: SUCCESS."
+            text "Begin: DDLC.so -> linux-4.12.14"
+            text "/init: /init: 151: " + bsodCode.upper() + ": 0xforce=panic"
+            text "Kernel panic - not syncing: Attempted to kill init!"
+            add DynamicDisplayable(constantCursor)
+
+    add Solid("#000000") at bsod_transition
+
+if renpy.windows:
+    style bsod_win7_text is gui_text
+    style bsod_win7_text:
+        font "C:/Windows/Fonts/lucon.ttf"
+        antialias False
+        size 13
+        line_leading 15
+        line_spacing -14
+        xsize 1279
+        outlines []
+
+    style bsod_win8_text is gui_text
+    style bsod_win8_text:
+        font "C:/Windows/Fonts/segoeuil.ttf"
+        size 25
+        line_spacing 5
+        xsize 600
+        outlines []
+
+    style bsod_win8_sad_text is gui_text
+    style bsod_win8_sad_text is bsod_win8_text:
+        size 128
+        xpos -8
+
+    style bsod_win8_sub_text is gui_text
+    style bsod_win8_sub_text is bsod_win8_text:
+        size 11
+
+    style bsod_win10_text is bsod_win8_text
+    style bsod_win10_text:
+        font "C:/Windows/Fonts/segoeuil.ttf"
+        size 24
+        line_leading 3
+        line_spacing 0
+        xsize 800
+        outlines []
+
+    style bsod_win10_info_text is bsod_win10_text
+    style bsod_win10_info_text:
+        size 16
+
+    style bsod_win10_sad_text is bsod_win10_text
+    style bsod_win10_sad_text:
+        size 136
+        xpos -8
+
+    style bsod_win10_sub_text is bsod_win10_text
+    style bsod_win10_sub_text:
+        size 11
+
+elif renpy.macintosh:
+
+    style bsod_mac_text is gui_text
+    style bsod_mac_text:
+        font gui.default_font
+        size 28
+        outlines []
+        line_spacing -30
+
+else:
+
+    style bsod_linux_text is gui_text
+    style bsod_linux_text:
+        font "gui/font/F25_Bank_Printer.ttf"
+        size 15
+        outlines []
+        line_leading 5
+            
+transform bsod_transition:
+    "black"
+    0.1
+    yoffset 250
+    0.1
+    yoffset 500
+    0.1
+    yoffset 750
+
+transform bsod_qrcode(x):
+    size(x,x)
+
+## This controls the maximum number of NVL-mode entries that can be displayed at
+## once.
+define config.nvl_list_length = 6
+
+style nvl_window is default
+style nvl_entry is default
+
+style nvl_label is say_label
+style nvl_dialogue is say_dialogue
+
+style nvl_button is button
+style nvl_button_text is button_text
+
+style nvl_window:
+    xfill True
+    yfill True
+
+    background "gui/nvl.png"
+    padding gui.nvl_borders.padding
+
+style nvl_entry:
+    xfill True
+    ysize gui.nvl_height
+
+style nvl_label:
+    xpos gui.nvl_name_xpos
+    xanchor gui.nvl_name_xalign
+    ypos gui.nvl_name_ypos
+    yanchor 0.0
+    xsize gui.nvl_name_width
+    min_width gui.nvl_name_width
+    text_align gui.nvl_name_xalign
+
+style nvl_dialogue:
+    xpos gui.nvl_text_xpos
+    xanchor gui.nvl_text_xalign
+    ypos gui.nvl_text_ypos
+    xsize gui.nvl_text_width
+    min_width gui.nvl_text_width
+    text_align gui.nvl_text_xalign
+    layout ("subtitle" if gui.nvl_text_xalign else "tex")
+
+style nvl_thought:
+    xpos gui.nvl_thought_xpos
+    xanchor gui.nvl_thought_xalign
+    ypos gui.nvl_thought_ypos
+    xsize gui.nvl_thought_width
+    min_width gui.nvl_thought_width
+    text_align gui.nvl_thought_xalign
+    layout ("subtitle" if gui.nvl_text_xalign else "tex")
+
+style nvl_button:
+    properties gui.button_properties("nvl_button")
+    xpos gui.nvl_button_xpos
+    xanchor gui.nvl_button_xalign
+
+style nvl_button_text:
+    properties gui.button_text_properties("nvl_button")
+
